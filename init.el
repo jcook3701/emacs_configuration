@@ -1,4 +1,5 @@
 ;;; init.el --- Summary
+;; SPDX-License-Identifier: GPL-3.0-or-later
 ;;; Commentary:
 ;; jcook3701's Emacs init.el
 ;;----------------------------------------------------------------------------------------------
