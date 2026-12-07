@@ -34,8 +34,20 @@
   "Test stub: use-package keeps its own behaviour."
   nil)
 
-;; init.el sets `use-package-always-ensure' to t later; with this function an ensure installs nothing.
+;; The configuration writes elpaca recipes in :ensure (for example (:host github :repo ...)), which only
+;; elpaca-use-package understands.  Make :ensure accept anything and install nothing; init.el sets
+;; `use-package-always-ensure' to t later, which then has no effect either.
+(require 'use-package)
+(require 'use-package-ensure)
 (setq use-package-always-ensure nil
       use-package-ensure-function #'ignore)
+
+(defun use-package-normalize/:ensure (_name _keyword _args)
+  "Test stub: accept any :ensure value."
+  nil)
+
+(defun use-package-handler/:ensure (name _keyword _ensure rest state)
+  "Test stub: install nothing for NAME, process REST with STATE."
+  (use-package-process-keywords name rest state))
 
 ;;; load-shim.el ends here
