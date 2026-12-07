@@ -1,0 +1,41 @@
+;;; load-shim.el --- Test only: load the configuration without installing packages  -*- lexical-binding: t; -*-
+
+;; SPDX-FileCopyrightText: Copyright (c) 2026, Jared W. Cook
+;; SPDX-License-Identifier: AGPL-3.0-or-later
+
+;;; Commentary:
+;; Loaded by `make test' before early-init.el and init.el, never by the real configuration.
+;; elpaca would clone itself and every package by git (mostly from GitHub), which native CI cannot reach, so its
+;; entry points become no-ops and use-package never installs anything.  The load then checks that every
+;; configuration file loads without errors; packages that are not installed are skipped by use-package.
+
+;;; Code:
+
+(provide 'elpaca)
+(provide 'elpaca-autoloads)
+
+(defmacro elpaca (&rest _)
+  "Test stub: install nothing."
+  nil)
+
+(defun elpaca-wait (&rest _)
+  "Test stub: nothing to wait for."
+  nil)
+
+(defun elpaca-process-queues (&rest _)
+  "Test stub: no queues."
+  nil)
+
+(defun elpaca-generate-autoloads (&rest _)
+  "Test stub: no autoloads to generate."
+  nil)
+
+(defun elpaca-use-package-mode (&rest _)
+  "Test stub: use-package keeps its own behaviour."
+  nil)
+
+;; init.el sets `use-package-always-ensure' to t later; with this function an ensure installs nothing.
+(setq use-package-always-ensure nil
+      use-package-ensure-function #'ignore)
+
+;;; load-shim.el ends here
