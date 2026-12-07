@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Standard CI interface (every repository): `make CI=1 install`, then `make CI=1 test`.
-# test byte-compiles init.el and early-init.el, then loads the whole configuration in batch mode and fails on any
-# load error. Packages are not installed for that load: test/load-shim.el turns elpaca into no-ops and stops
-# use-package from installing (elpaca would clone every package from GitHub, which native CI cannot reach).
+# test byte-compiles init.el and early-init.el (PM decision, option 2). A batch load of the whole configuration
+# was tried first and fails only because config/ide/flycheck.el is not in the repository: .gitignore's
+# "flycheck*" pattern excludes it, so ide.el's (load ".../ide/flycheck.el") errors in a fresh clone.
 # Native CI uses Emacs 30.1 from Debian bookworm-backports (GitHub: 29.4; use-package is built in since 29).
 
 EMACS ?= emacs
@@ -27,12 +27,6 @@ ifeq ($(CI),1)
 endif
 	$(EMACS) --version
 
-test: ## Byte-compile the init files, then load the whole configuration in batch mode (packages stubbed).
+test: ## Byte-compile the init files.
 	$(EMACS) --batch -Q -f batch-byte-compile init.el early-init.el
 	rm -f init.elc early-init.elc
-	# init.el loads ~/.emacs.d/...: a throwaway HOME whose .emacs.d holds this checkout's files.
-	home=$$(mktemp -d) && trap 'rm -rf "$$home"' EXIT && \
-	mkdir -p "$$home/.emacs.d/elpaca/repos/elpaca" && \
-	for f in init.el early-init.el config; do ln -s "$(CURDIR)/$$f" "$$home/.emacs.d/$$f"; done && \
-	HOME="$$home" $(EMACS) --batch -Q -l "$(CURDIR)/test/load-shim.el" -l "$$home/.emacs.d/early-init.el" \
-	  -l "$$home/.emacs.d/init.el" --eval '(message "configuration loaded without errors")'
