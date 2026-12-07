@@ -15,13 +15,14 @@ permissions:
   contents: "read"
 
 jobs:
-  diagnostics:
+  step:
+    strategy:
+      fail-fast: false
+      matrix:
+        step: ["install", "bytecompile", "earlyinit", "packagelint", "checkdoc", "full"]
     runs-on: "cookscodeinc-native-ci-bootstrap"
     container:
       image: "cookscodeinc/ci-python311:8b75d80eb53e-jq171-node24-ruby33-rust1100-actionlint1712-hadolint2151-gitcliff2142"
-    permissions:
-      contents: "read"
-      statuses: "write"
     timeout-minutes: 30
     steps:
       - name: "Confirm the job has no internet access"
@@ -69,33 +70,13 @@ jobs:
           PIP_DISABLE_PIP_VERSION_CHECK: "1"
           DEBIAN_FRONTEND: "noninteractive"
         run: |
-          set -uo pipefail
-          : > /tmp/diag.txt
-          as_ci() { "$@"; }
-          as_ci make CI=1 install > /tmp/c0.txt 2>&1; rc=$?
-          echo "[0] rc=$rc as_ci make CI=1 install" >> /tmp/diag.txt
-          if [ $rc -ne 0 ]; then grep -E -i 'error|fail|not found|denied|refused|cannot|unable|assert' /tmp/c0.txt | tail -8 >> /tmp/diag.txt; tail -4 /tmp/c0.txt >> /tmp/diag.txt; fi
-          useradd --create-home --uid 10001 --shell /bin/bash ci
-          chown -R ci:ci .
-          as_ci runuser -u ci -- env HOME=/home/ci PATH="$PATH" PWD="$PWD" HTTPS_PROXY="$HTTPS_PROXY" HTTP_PROXY="$HTTP_PROXY" https_proxy="$https_proxy" http_proxy="$http_proxy" NO_PROXY="$NO_PROXY" no_proxy="$no_proxy" make CI=1 test > /tmp/c1.txt 2>&1; rc=$?
-          echo "[1] rc=$rc as_ci runuser -u ci -- env HOME=/home/ci PATH='$PATH' PWD='$PWD' HTTPS_PROXY='$HTTPS_PROXY' HTTP_PROXY='$HTTP_PROXY' htt" >> /tmp/diag.txt
-          if [ $rc -ne 0 ]; then grep -E -i 'error|fail|not found|denied|refused|cannot|unable|assert' /tmp/c1.txt | tail -8 >> /tmp/diag.txt; tail -4 /tmp/c1.txt >> /tmp/diag.txt; fi
-
-      - name: "Report diagnostics as commit statuses"
-        if: always()
-        env:
-          JOB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
-          REPOSITORY: "${{ github.repository }}"
-          SHA: "${{ github.sha }}"
-        run: |
-          python3 -I - <<'PY'
-          import json, os, urllib.request
-          lines = open('/tmp/diag.txt', errors='replace').read().splitlines() if os.path.exists('/tmp/diag.txt') else ['no diag']
-          for i, line in enumerate(lines[:40]):
-              body = json.dumps({"context": "diag-%02d" % i, "state": "success", "description": line[:250]}).encode()
-              req = urllib.request.Request(
-                  "http://192.168.253.65:13300/api/v1/repos/%s/statuses/%s" % (os.environ["REPOSITORY"], os.environ["SHA"]),
-                  data=body, method="POST",
-                  headers={"Authorization": "token " + os.environ["JOB_TOKEN"], "Content-Type": "application/json"})
-              urllib.request.urlopen(req, timeout=10)
-          PY
+          set -euo pipefail
+          make CI=1 install
+          case "${{ matrix.step }}" in
+            install) true ;;
+            bytecompile) make -s -n CI=1 test | sed -n 1p | bash ;;
+            earlyinit) emacs --batch -Q -f batch-byte-compile early-init.el ;;
+            packagelint) make -s -n CI=1 test | sed -n 3p | bash ;;
+            checkdoc) make -s -n CI=1 test | sed -n 4p | bash ;;
+            full) make CI=1 test ;;
+          esac
