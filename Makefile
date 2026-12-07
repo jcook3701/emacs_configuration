@@ -24,8 +24,9 @@ ifeq ($(CI),1)
 	sed -i 's#http://deb.debian.org/#https://deb.debian.org/#g' $(APT_SOURCES)
 	printf 'Types: deb\nURIs: https://deb.debian.org/debian\nSuites: bookworm-backports\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n' > /etc/apt/sources.list.d/backports.sources
 	$(APT) update -qq
-	$(APT) install --yes --quiet --no-install-recommends --target-release bookworm-backports emacs-nox
-	$(APT) install --yes --quiet --no-install-recommends elpa-package-lint
+	# One transaction from backports: Emacs 30 breaks bookworm's dh-elpa-helper (<< 2.1.7), so elpa-package-lint
+	# must get dh-elpa-helper from backports too.
+	$(APT) install --yes --quiet --no-install-recommends --target-release bookworm-backports emacs-nox elpa-package-lint
 endif
 	$(EMACS) --version
 
